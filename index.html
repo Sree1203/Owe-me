@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Owe Me? — Never argue about who owes what.</title>
+    <meta
+      name="description"
+      content="Split shared expenses with friends, family, roommates, or colleagues and see exactly who owes whom."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">₹</div>
+          <div>
+            <h1 class="brand-title">Owe Me?</h1>
+            <p class="brand-tagline">Never argue about who owes what.</p>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-grid">
+        <!-- Left Column: Participants & Inputs -->
+        <section class="card participants-card" aria-labelledby="participants-heading">
+          <div class="card-header">
+            <h2 id="participants-heading" class="card-title">Participants</h2>
+            <span id="participant-count-pill" class="count-pill">0 added</span>
+          </div>
+
+          <form id="add-participant-form" class="add-form" novalidate>
+            <div class="form-row">
+              <div class="field-group">
+                <label for="participant-name" class="field-label">Participant Name</label>
+                <input
+                  id="participant-name"
+                  name="name"
+                  type="text"
+                  class="text-input"
+                  placeholder="e.g. Anu"
+                  maxlength="40"
+                  autocomplete="off"
+                  aria-describedby="name-error"
+                />
+                <p id="name-error" class="field-error" role="alert" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label for="participant-amount" class="field-label">Amount Paid (₹)</label>
+                <div class="currency-input-wrap">
+                  <span class="currency-prefix" aria-hidden="true">₹</span>
+                  <input
+                    id="participant-amount"
+                    name="amount"
+                    type="text"
+                    inputmode="decimal"
+                    class="text-input has-prefix"
+                    placeholder="0"
+                    autocomplete="off"
+                    aria-describedby="amount-error"
+                  />
+                </div>
+                <p id="amount-error" class="field-error" role="alert" hidden></p>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">
+              Add Participant
+            </button>
+            <p id="form-feedback" class="form-feedback" aria-live="polite" hidden></p>
+          </form>
+
+          <div class="divider"></div>
+
+          <div id="participants-empty" class="empty-state">
+            <p class="empty-title">No participants yet</p>
+            <p class="empty-subtitle">
+              Add each person and how much they paid. Enter <strong>0</strong> if someone didn't pay upfront.
+            </p>
+            <button type="button" id="load-sample-btn" class="btn btn-ghost btn-sm">
+              Load sample split
+            </button>
+          </div>
+
+          <ul id="participants-list" class="participants-list" aria-label="Added participants" hidden></ul>
+
+          <div class="card-actions">
+            <button
+              type="button"
+              id="reset-calculator-btn"
+              class="btn btn-secondary"
+              disabled
+              title="Reset all paid amounts to ₹0 while keeping participant names"
+            >
+              Reset Calculator
+            </button>
+            <button
+              type="button"
+              id="clear-all-btn"
+              class="btn btn-danger-outline"
+              disabled
+              title="Remove all participants and start fresh"
+            >
+              Clear All
+            </button>
+          </div>
+        </section>
+
+        <!-- Right Column: Summary, Settlements & Breakdown -->
+        <div class="results-column">
+          <section class="summary-grid" aria-label="Expense summary">
+            <article class="stat-card">
+              <span class="stat-label">Total Spent</span>
+              <strong id="total-spent-value" class="stat-value">₹0</strong>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Fair Share / Person</span>
+              <strong id="fair-share-value" class="stat-value">₹0</strong>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Participants</span>
+              <strong id="participants-stat-value" class="stat-value">0</strong>
+            </article>
+          </section>
+
+          <section class="card settlements-card" aria-labelledby="settlements-heading">
+            <div class="card-header">
+              <h2 id="settlements-heading" class="card-title">Settlement Results</h2>
+            </div>
+            <div id="settlements-container" class="settlements-container" aria-live="polite"></div>
+
+            <!--
+              From Uiverse.io by Admin12121 - https://uiverse.io/Admin12121/plastic-goose-38
+              MIT License, Copyright (c) Admin12121 (Admin12121)
+            -->
+            <div class="uiverse-copy-slot">
+              <button
+                type="button"
+                id="copy-summary-btn"
+                class="uiverse-copy-btn"
+                disabled
+                title="Copy settlement instructions to clipboard"
+              >
+                <span class="uiverse-copy-left" aria-hidden="true">
+                  <span class="uiverse-copy-card">
+                    <span class="uiverse-copy-card-line"></span>
+                    <span class="uiverse-copy-dots"></span>
+                  </span>
+                  <span class="uiverse-copy-post">
+                    <span class="uiverse-copy-post-line"></span>
+                    <span class="uiverse-copy-screen">
+                      <span class="uiverse-copy-dollar">$</span>
+                    </span>
+                    <span class="uiverse-copy-numbers"></span>
+                    <span class="uiverse-copy-numbers-line2"></span>
+                  </span>
+                </span>
+                <span class="uiverse-copy-right">
+                  <span id="copy-summary-label" class="uiverse-copy-label">Copy Settlement Summary</span>
+                  <svg
+                    viewBox="0 0 451.846 451.847"
+                    height="512"
+                    width="512"
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="uiverse-copy-arrow"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill="#cfcfcf"
+                      d="M345.441 248.292L151.154 442.573c-12.359 12.365-32.397 12.365-44.75 0-12.354-12.354-12.354-32.391 0-44.744L278.318 225.92 106.409 54.017c-12.354-12.359-12.354-32.394 0-44.748 12.354-12.359 32.391-12.359 44.75 0l194.287 194.284c6.177 6.18 9.262 14.271 9.262 22.366 0 8.099-3.091 16.196-9.267 22.373z"
+                    ></path>
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <section class="card breakdown-card" aria-labelledby="breakdown-heading">
+            <div class="card-header">
+              <h2 id="breakdown-heading" class="card-title">Balance Breakdown</h2>
+            </div>
+            <div id="breakdown-container" class="breakdown-container"></div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="app-footer">
+        <p>Owe Me? — Simple, fair group expense splitting.</p>
+      </footer>
+    </div>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

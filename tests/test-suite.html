@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Owe Me? — Unit Tests</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        max-width: 760px;
+        margin: 32px auto;
+        padding: 0 16px;
+        color: #0f172a;
+      }
+      .pass { color: #047857; }
+      .fail { color: #b91c1c; font-weight: 700; }
+      li { margin: 6px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Owe Me? — Calculation &amp; Validation Tests</h1>
+    <p id="summary">Running tests...</p>
+    <ul id="results"></ul>
+
+    <script type="module">
+      import {
+        calculateSettlements,
+        formatINR,
+        formatSettlementSummary,
+        toPaise,
+      } from "../js/calculator.js";
+      import { upsertParticipant } from "../js/participants.js";
+      import { validateParticipantInput } from "../js/validator.js";
+
+      const results = [];
+
+      function assert(condition, message) {
+        if (!condition) throw new Error(message);
+      }
+
+      function test(name, fn) {
+        try {
+          fn();
+          results.push({ name, ok: true });
+        } catch (err) {
+          results.push({ name, ok: false, error: err.message });
+        }
+      }
+
+      test("formats whole rupees and fractional paise cleanly", () => {
+        assert(formatINR(20000) === "₹200", `Expected ₹200, got ${formatINR(20000)}`);
+        assert(formatINR(3350) === "₹33.50", `Expected ₹33.50, got ${formatINR(3350)}`);
+        assert(formatINR(0) === "₹0", `Expected ₹0, got ${formatINR(0)}`);
+      });
+
+      test("calculates prompt example: Anu pays Hridyasree ₹200, Rahul pays Hridyasree ₹100", () => {
+        const res = calculateSettlements([
+          { id: "1", name: "Hridyasree", amountPaise: toPaise(600) },
+          { id: "2", name: "Anu", amountPaise: toPaise(100) },
+          { id: "3", name: "Rahul", amountPaise: toPaise(200) },
+        ]);
+        assert(res.totalPaise === 90000, "Total should be 90000 paise");
+        assert(res.fairSharePaise === 30000, "Fair share should be 30000 paise");
+        assert(res.settlements.length === 2, "Expected 2 settlements");
+        assert(
+          res.settlements[0].statement === "Anu pays Hridyasree ₹200",
+          `Unexpected first statement: ${res.settlements[0].statement}`
+        );
+        assert(
+          res.settlements[1].statement === "Rahul pays Hridyasree ₹100",
+          `Unexpected second statement: ${res.settlements[1].statement}`
+        );
+      });
+
+      test("handles indivisible remainder (₹100 split among 3 people) with zero drift", () => {
+        const res = calculateSettlements([
+          { id: "1", name: "Alice", amountPaise: toPaise(100) },
+          { id: "2", name: "Bob", amountPaise: 0 },
+          { id: "3", name: "Charlie", amountPaise: 0 },
+        ]);
+        const sumShares = res.balances.reduce((s, b) => s + b.sharePaise, 0);
+        const sumNet = res.balances.reduce((s, b) => s + b.netPaise, 0);
+        const sumTransfers = res.settlements.reduce((s, st) => s + st.amountPaise, 0);
+        assert(sumShares === 10000, "Shares must sum exactly to totalPaise");
+        assert(sumNet === 0, "Net balances must sum to 0");
+        assert(sumTransfers === res.balances[0].netPaise, "Transfers must settle creditor exactly");
+      });
+
+      test("returns no settlements when everyone paid equally or total is 0", () => {
+        const equal = calculateSettlements([
+          { id: "1", name: "A", amountPaise: toPaise(150) },
+          { id: "2", name: "B", amountPaise: toPaise(150) },
+        ]);
+        assert(equal.settlements.length === 0, "Equal payments should produce 0 settlements");
+
+        const zero = calculateSettlements([
+          { id: "1", name: "A", amountPaise: 0 },
+          { id: "2", name: "B", amountPaise: 0 },
+        ]);
+        assert(zero.settlements.length === 0, "Zero total should produce 0 settlements");
+      });
+
+      test("rejects empty names, negative amounts, and >2 decimals, while allowing valid inputs", () => {
+        const emptyName = validateParticipantInput("   ", "100");
+        assert(!emptyName.valid && emptyName.errors.name, "Empty name should fail");
+
+        const negAmount = validateParticipantInput("Sam", "-10");
+        assert(!negAmount.valid && negAmount.errors.amount, "Negative amount should fail");
+
+        const badDec = validateParticipantInput("Sam", "10.123");
+        assert(!badDec.valid && badDec.errors.amount, "More than 2 decimals should fail");
+
+        const validZero = validateParticipantInput("Sam", "0");
+        assert(validZero.valid && validZero.amount === 0, "0 should be valid");
+      });
+
+      test("merges repeated participant payments case-insensitively and updates settlements", () => {
+        let seq = 1;
+        const nextId = () => `id-${seq++}`;
+        let list = [];
+
+        list = upsertParticipant(list, "Hridyasree", 200, nextId).participants;
+        list = upsertParticipant(list, "Anu", 100, nextId).participants;
+        const mergeOutcome = upsertParticipant(list, " hridyasree ", 300, nextId);
+        list = mergeOutcome.participants;
+
+        assert(mergeOutcome.ok && mergeOutcome.merged, "Expected mergeOutcome.merged to be true");
+        assert(list.length === 2, `Expected 2 unique participants, got ${list.length}`);
+        assert(list[0].name === "Hridyasree", "Should preserve original name casing");
+        assert(list[0].amountPaise === 50000, `Expected 50000 paise, got ${list[0].amountPaise}`);
+
+        const settled = calculateSettlements(list);
+        assert(settled.totalPaise === 60000, "Total should be 60000 paise");
+        assert(settled.fairSharePaise === 30000, "Fair share should be 30000 paise");
+        assert(
+          settled.settlements.length === 1 &&
+            settled.settlements[0].statement === "Anu pays Hridyasree ₹200",
+          `Unexpected settlement: ${JSON.stringify(settled.settlements)}`
+        );
+      });
+
+      test("prevents merged total from exceeding ₹1,00,00,000", () => {
+        const nextId = () => "id-1";
+        let list = upsertParticipant([], "Hridyasree", 9_000_000, nextId).participants;
+        const overflow = upsertParticipant(list, "Hridyasree", 2_000_000, nextId);
+        assert(!overflow.ok && overflow.error, "Expected overflow error when merged exceeds max");
+      });
+
+      test("formats shareable settlement summary text", () => {
+        const res = calculateSettlements([
+          { id: "1", name: "Hridyasree", amountPaise: toPaise(600) },
+          { id: "2", name: "Anu", amountPaise: toPaise(100) },
+          { id: "3", name: "Rahul", amountPaise: toPaise(200) },
+        ]);
+        const text = formatSettlementSummary(res);
+        assert(text.includes("Total Spent: ₹900"), "Should include total spent");
+        assert(text.includes("Fair Share: ₹300/person"), "Should include fair share");
+        assert(text.includes("• Anu pays Hridyasree ₹200"), "Should include Anu payment line");
+        assert(text.includes("• Rahul pays Hridyasree ₹100"), "Should include Rahul payment line");
+      });
+
+      const listEl = document.getElementById("results");
+      let passed = 0;
+      for (const r of results) {
+        if (r.ok) passed += 1;
+        const li = document.createElement("li");
+        li.className = r.ok ? "pass" : "fail";
+        li.textContent = r.ok ? `PASS: ${r.name}` : `FAIL: ${r.name} — ${r.error}`;
+        listEl.append(li);
+      }
+      document.getElementById("summary").textContent = `${passed}/${results.length} tests passed`;
+      window.__TEST_RESULTS__ = { passed, total: results.length, results };
+    </script>
+  </body>
+</html>
